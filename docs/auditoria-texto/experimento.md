@@ -24,3 +24,9 @@ Isolamento: `claude -p --setting-sources project --strict-mcp-config` (sem CLAUD
 - **B contra C:** o `CLAUDE.md` longo e as `.claude/instructions/` só ficam se a mediana de B superar a de C em pelo menos 2 pontos. Senão, o `CLAUDE.md` vira o mínimo de C (mais o que o relatório mostrar que faltou) e as instructions saem.
 - Se faltar réplica (horário ou trava), a regra vale com as que rodaram, desde que cada condição tenha pelo menos 2; senão, nada é cortado com base no experimento e a pendência vai no relatório.
 - Falha que se repetir em 2 ou mais réplicas vira teste ou lint, nunca texto novo.
+
+## Emenda de 2026-12-06 20:58, antes de qualquer réplica
+- **Vazamento em A corrigido.** O retrato de `main` do workspace descreve a solução do TIP2: `openspec/changes/archive/` (várias changes de 2026-10-30), os requisitos de `excludedWorkItemTypes` em `openspec/specs/azure-sync-filter/spec.md` e `azure-project-binding-ui/spec.md`, e a linha `[TIP2]` do `.claude/quadro.md`. Esses trechos saíram do texto de A, porque A receberia a resposta e B e C não. O resto do texto de A continua sendo o de hoje: descreve código cinco semanas mais novo que o commit-base. Isso é ruído real de texto velho e entra no relatório.
+- **Enunciado:** passa a dizer o nome do campo no Mongo (`excludedWorkItemTypes`). Sem isso, o teste de sondagem do mapper não compila por causa de um nome, e a falha de compilação zera as três classes.
+- **Sondagem:** conta só os 7 testes que o PR adicionou. Nota = 10 × aprovados / 7. Os testes antigos das três classes rodam, mas ficam fora da nota.
+- **Horário e trava:** cada réplica só começa com a trava pega (`mkdir`) e com pelo menos 75 minutos antes das 00:30. Se a trava estiver ocupada, o script sai sem rodar e tenta de novo 2 minutos depois. As saídas ficam fora da pasta das réplicas.
