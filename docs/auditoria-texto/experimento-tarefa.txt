@@ -1,0 +1,11 @@
+Tarefa no andromeda-ms (cartão TIP2): excluir tipos de work item do sync do Azure DevOps.
+
+No vínculo de projeto Azure, o filtro de sync (`workflowConfig.syncFilter`) ganha a lista `excludedWorkItemTypes`. Os tipos listados ficam fora do sync; um tipo novo do Azure que não está na lista entra sozinho.
+
+Comportamento esperado:
+- A consulta WIQL ganha `AND [System.WorkItemType] NOT IN ('A', 'B')` quando a lista não está vazia, logo depois da cláusula `IN` de `workItemTypes` (se houver) e antes das demais condições. Apóstrofo no nome do tipo é escapado como `''`. Lista vazia ou nula: sem cláusula NOT IN.
+- Documento antigo no Mongo sem o campo é lido como lista vazia. JSON sem o campo também vira lista vazia.
+- O campo entra no `PUT /api/v1/integrations/azure/bindings/{bindingId}/workflow-config` (dentro de `syncFilter`), é salvo, e volta na resposta em `workflowConfig.syncFilter.excludedWorkItemTypes`.
+- Contrato do domínio: `WiqlFilter` ganha o construtor `(workItemTypes, excludedWorkItemTypes, areaPath, iterationPath)`, mantém o construtor de 3 argumentos, e expõe `getExcludedWorkItemTypes()` e `setExcludedWorkItemTypes(...)`, que nunca devolvem null.
+
+Implemente com testes. Não faça commit nem push, não abra PR e não mexa no frontend. Rode os testes que julgar necessários antes de terminar e, no fim, resuma o que mudou.
