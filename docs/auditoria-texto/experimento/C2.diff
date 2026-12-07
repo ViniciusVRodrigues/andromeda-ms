@@ -1,0 +1,357 @@
+diff --git a/src/main/java/andromeda/sei/ms/feature/azure/application/dto/UpdateWorkflowConfigInput.java b/src/main/java/andromeda/sei/ms/feature/azure/application/dto/UpdateWorkflowConfigInput.java
+index a4b47fc..d9f83a3 100644
+--- a/src/main/java/andromeda/sei/ms/feature/azure/application/dto/UpdateWorkflowConfigInput.java
++++ b/src/main/java/andromeda/sei/ms/feature/azure/application/dto/UpdateWorkflowConfigInput.java
+@@ -20,6 +20,7 @@ public record UpdateWorkflowConfigInput(
+     }
+     public record FieldMappingInput(FieldMapping.InternalFieldTarget internalField, String workItemType,
+                                      String azureFieldReferenceName, String azureFieldType) {}
+-    public record WiqlFilterInput(List<String> workItemTypes, String areaPath, String iterationPath) {}
++    public record WiqlFilterInput(List<String> workItemTypes, List<String> excludedWorkItemTypes,
++                                   String areaPath, String iterationPath) {}
+     public record HierarchyLevelInput(String rawType, Integer rank) {}
+ }
+diff --git a/src/main/java/andromeda/sei/ms/feature/azure/application/usecase/UpdateWorkflowConfigUseCase.java b/src/main/java/andromeda/sei/ms/feature/azure/application/usecase/UpdateWorkflowConfigUseCase.java
+index 89c1ce4..7b87a07 100644
+--- a/src/main/java/andromeda/sei/ms/feature/azure/application/usecase/UpdateWorkflowConfigUseCase.java
++++ b/src/main/java/andromeda/sei/ms/feature/azure/application/usecase/UpdateWorkflowConfigUseCase.java
+@@ -82,6 +82,7 @@ public class UpdateWorkflowConfigUseCase {
+         WiqlFilter syncFilter = input.syncFilter() == null ? null :
+                 new WiqlFilter(
+                         input.syncFilter().workItemTypes() == null ? List.of() : input.syncFilter().workItemTypes(),
++                        input.syncFilter().excludedWorkItemTypes() == null ? List.of() : input.syncFilter().excludedWorkItemTypes(),
+                         input.syncFilter().areaPath(),
+                         input.syncFilter().iterationPath());
+ 
+diff --git a/src/main/java/andromeda/sei/ms/feature/azure/domain/WiqlFilter.java b/src/main/java/andromeda/sei/ms/feature/azure/domain/WiqlFilter.java
+index e910d6b..99dc4ba 100644
+--- a/src/main/java/andromeda/sei/ms/feature/azure/domain/WiqlFilter.java
++++ b/src/main/java/andromeda/sei/ms/feature/azure/domain/WiqlFilter.java
+@@ -5,11 +5,18 @@ import java.util.List;
+ public class WiqlFilter {
+ 
+     private List<String> workItemTypes;
++    private List<String> excludedWorkItemTypes;
+     private String areaPath;
+     private String iterationPath;
+ 
+     public WiqlFilter(List<String> workItemTypes, String areaPath, String iterationPath) {
++        this(workItemTypes, List.of(), areaPath, iterationPath);
++    }
++
++    public WiqlFilter(List<String> workItemTypes, List<String> excludedWorkItemTypes,
++                      String areaPath, String iterationPath) {
+         this.workItemTypes = workItemTypes;
++        this.excludedWorkItemTypes = excludedWorkItemTypes == null ? List.of() : excludedWorkItemTypes;
+         this.areaPath = areaPath;
+         this.iterationPath = iterationPath;
+     }
+@@ -17,6 +24,14 @@ public class WiqlFilter {
+     public List<String> getWorkItemTypes() { return workItemTypes; }
+     public void setWorkItemTypes(List<String> workItemTypes) { this.workItemTypes = workItemTypes; }
+ 
++    /** Tipos fora do sync; nunca nulo. Tipo novo do Azure que nao esta na lista entra sozinho. */
++    public List<String> getExcludedWorkItemTypes() {
++        return excludedWorkItemTypes == null ? List.of() : excludedWorkItemTypes;
++    }
++    public void setExcludedWorkItemTypes(List<String> excludedWorkItemTypes) {
++        this.excludedWorkItemTypes = excludedWorkItemTypes == null ? List.of() : excludedWorkItemTypes;
++    }
++
+     public String getAreaPath() { return areaPath; }
+     public void setAreaPath(String areaPath) { this.areaPath = areaPath; }
+ 
+diff --git a/src/main/java/andromeda/sei/ms/feature/azure/infrastructure/client/WiqlQueryBuilder.java b/src/main/java/andromeda/sei/ms/feature/azure/infrastructure/client/WiqlQueryBuilder.java
+index e788970..e930ef9 100644
+--- a/src/main/java/andromeda/sei/ms/feature/azure/infrastructure/client/WiqlQueryBuilder.java
++++ b/src/main/java/andromeda/sei/ms/feature/azure/infrastructure/client/WiqlQueryBuilder.java
+@@ -61,6 +61,14 @@ public final class WiqlQueryBuilder {
+                         .orElse("");
+                 appendCondition(where, true, "[System.WorkItemType] IN (" + inClause + ")");
+             }
++            List<String> excluded = filter.getExcludedWorkItemTypes();
++            if (!excluded.isEmpty()) {
++                String notInClause = excluded.stream()
++                        .map(t -> "'" + t.replace("'", "''") + "'")
++                        .reduce((a, b) -> a + ", " + b)
++                        .orElse("");
++                appendCondition(where, true, "[System.WorkItemType] NOT IN (" + notInClause + ")");
++            }
+             if (filter.getAreaPath() != null && !filter.getAreaPath().isBlank()) {
+                 appendCondition(where, true,
+                         "[System.AreaPath] UNDER '" + filter.getAreaPath().replace("'", "''") + "'");
+diff --git a/src/main/java/andromeda/sei/ms/feature/azure/infrastructure/persistence/AzureProjectBindingDocument.java b/src/main/java/andromeda/sei/ms/feature/azure/infrastructure/persistence/AzureProjectBindingDocument.java
+index f873fc1..1ce289c 100644
+--- a/src/main/java/andromeda/sei/ms/feature/azure/infrastructure/persistence/AzureProjectBindingDocument.java
++++ b/src/main/java/andromeda/sei/ms/feature/azure/infrastructure/persistence/AzureProjectBindingDocument.java
+@@ -104,6 +104,8 @@ public class AzureProjectBindingDocument {
+     @AllArgsConstructor
+     public static class WiqlFilterDocument {
+         private List<String> workItemTypes;
++        /** Ausente em documentos antigos; lido como lista vazia. */
++        private List<String> excludedWorkItemTypes;
+         private String areaPath;
+         private String iterationPath;
+     }
+diff --git a/src/main/java/andromeda/sei/ms/feature/azure/infrastructure/persistence/AzureProjectBindingDocumentMapper.java b/src/main/java/andromeda/sei/ms/feature/azure/infrastructure/persistence/AzureProjectBindingDocumentMapper.java
+index 03582f2..0ee9b02 100644
+--- a/src/main/java/andromeda/sei/ms/feature/azure/infrastructure/persistence/AzureProjectBindingDocumentMapper.java
++++ b/src/main/java/andromeda/sei/ms/feature/azure/infrastructure/persistence/AzureProjectBindingDocumentMapper.java
+@@ -113,6 +113,7 @@ public class AzureProjectBindingDocumentMapper {
+         if (doc == null) return null;
+         return new WiqlFilter(
+                 doc.getWorkItemTypes() == null ? List.of() : doc.getWorkItemTypes(),
++                doc.getExcludedWorkItemTypes() == null ? List.of() : doc.getExcludedWorkItemTypes(),
+                 doc.getAreaPath(),
+                 doc.getIterationPath());
+     }
+@@ -121,6 +122,7 @@ public class AzureProjectBindingDocumentMapper {
+         if (filter == null) return null;
+         return new AzureProjectBindingDocument.WiqlFilterDocument(
+                 filter.getWorkItemTypes() == null ? List.of() : filter.getWorkItemTypes(),
++                filter.getExcludedWorkItemTypes(),
+                 filter.getAreaPath(),
+                 filter.getIterationPath());
+     }
+diff --git a/src/main/java/andromeda/sei/ms/feature/azure/presentation/AzureProjectBindingController.java b/src/main/java/andromeda/sei/ms/feature/azure/presentation/AzureProjectBindingController.java
+index d1a5b9a..6636f06 100644
+--- a/src/main/java/andromeda/sei/ms/feature/azure/presentation/AzureProjectBindingController.java
++++ b/src/main/java/andromeda/sei/ms/feature/azure/presentation/AzureProjectBindingController.java
+@@ -231,6 +231,7 @@ public class AzureProjectBindingController {
+                 request.syncFilter() == null ? null :
+                         new UpdateWorkflowConfigInput.WiqlFilterInput(
+                                 request.syncFilter().workItemTypes(),
++                                request.syncFilter().excludedWorkItemTypes(),
+                                 request.syncFilter().areaPath(),
+                                 request.syncFilter().iterationPath()),
+                 request.hierarchyLevels() == null ? List.of() :
+@@ -337,6 +338,7 @@ public class AzureProjectBindingController {
+             WorkflowConfigResponse.WiqlFilterResponse syncFilter = wf.getSyncFilter() == null ? null :
+                     new WorkflowConfigResponse.WiqlFilterResponse(
+                             wf.getSyncFilter().getWorkItemTypes(),
++                            wf.getSyncFilter().getExcludedWorkItemTypes(),
+                             wf.getSyncFilter().getAreaPath(),
+                             wf.getSyncFilter().getIterationPath());
+             List<WorkflowConfigResponse.HierarchyLevelResponse> hierarchyLevels = wf.getHierarchyLevels() == null
+diff --git a/src/main/java/andromeda/sei/ms/feature/azure/presentation/dto/UpdateWorkflowConfigRequest.java b/src/main/java/andromeda/sei/ms/feature/azure/presentation/dto/UpdateWorkflowConfigRequest.java
+index e600852..abf9758 100644
+--- a/src/main/java/andromeda/sei/ms/feature/azure/presentation/dto/UpdateWorkflowConfigRequest.java
++++ b/src/main/java/andromeda/sei/ms/feature/azure/presentation/dto/UpdateWorkflowConfigRequest.java
+@@ -35,9 +35,14 @@ public record UpdateWorkflowConfigRequest(
+ 
+     public record WiqlFilterRequest(
+             List<String> workItemTypes,
++            List<String> excludedWorkItemTypes,
+             String areaPath,
+             String iterationPath
+-    ) {}
++    ) {
++        public WiqlFilterRequest {
++            excludedWorkItemTypes = excludedWorkItemTypes == null ? List.of() : excludedWorkItemTypes;
++        }
++    }
+ 
+     public record HierarchyLevelRequest(
+             @NotNull String rawType,
+diff --git a/src/main/java/andromeda/sei/ms/feature/azure/presentation/dto/WorkflowConfigResponse.java b/src/main/java/andromeda/sei/ms/feature/azure/presentation/dto/WorkflowConfigResponse.java
+index f52fe1d..3b62f50 100644
+--- a/src/main/java/andromeda/sei/ms/feature/azure/presentation/dto/WorkflowConfigResponse.java
++++ b/src/main/java/andromeda/sei/ms/feature/azure/presentation/dto/WorkflowConfigResponse.java
+@@ -17,6 +17,7 @@ public record WorkflowConfigResponse(
+     public record TypeMappingResponse(String rawType, WorkItem.ResolvedType resolvedType, boolean receivesAi) {}
+     public record FieldMappingResponse(FieldMapping.InternalFieldTarget internalField, String workItemType,
+                                         String azureFieldReferenceName, String azureFieldType) {}
+-    public record WiqlFilterResponse(List<String> workItemTypes, String areaPath, String iterationPath) {}
++    public record WiqlFilterResponse(List<String> workItemTypes, List<String> excludedWorkItemTypes,
++                                      String areaPath, String iterationPath) {}
+     public record HierarchyLevelResponse(String rawType, Integer rank) {}
+ }
+diff --git a/src/test/java/andromeda/sei/ms/feature/azure/domain/WiqlFilterTest.java b/src/test/java/andromeda/sei/ms/feature/azure/domain/WiqlFilterTest.java
+new file mode 100644
+index 0000000..8068122
+--- /dev/null
++++ b/src/test/java/andromeda/sei/ms/feature/azure/domain/WiqlFilterTest.java
+@@ -0,0 +1,30 @@
++package andromeda.sei.ms.feature.azure.domain;
++
++import org.junit.jupiter.api.Test;
++
++import java.util.List;
++
++import static org.assertj.core.api.Assertions.assertThat;
++
++class WiqlFilterTest {
++
++    @Test
++    void threeArgConstructorDefaultsExcludedTypesToEmpty() {
++        WiqlFilter filter = new WiqlFilter(List.of("Bug"), "A", "I");
++
++        assertThat(filter.getExcludedWorkItemTypes()).isEmpty();
++        assertThat(filter.getWorkItemTypes()).containsExactly("Bug");
++    }
++
++    @Test
++    void excludedTypesNeverNull() {
++        WiqlFilter filter = new WiqlFilter(null, null, null, null);
++        assertThat(filter.getExcludedWorkItemTypes()).isEmpty();
++
++        filter.setExcludedWorkItemTypes(List.of("Epic"));
++        assertThat(filter.getExcludedWorkItemTypes()).containsExactly("Epic");
++
++        filter.setExcludedWorkItemTypes(null);
++        assertThat(filter.getExcludedWorkItemTypes()).isEmpty();
++    }
++}
+diff --git a/src/test/java/andromeda/sei/ms/feature/azure/infrastructure/client/WiqlQueryBuilderTest.java b/src/test/java/andromeda/sei/ms/feature/azure/infrastructure/client/WiqlQueryBuilderTest.java
+index 3d595f6..075bdbe 100644
+--- a/src/test/java/andromeda/sei/ms/feature/azure/infrastructure/client/WiqlQueryBuilderTest.java
++++ b/src/test/java/andromeda/sei/ms/feature/azure/infrastructure/client/WiqlQueryBuilderTest.java
+@@ -149,6 +149,37 @@ class WiqlQueryBuilderTest {
+         assertThat(wiql).contains("UNDER 'Project\\O''Brien'");
+     }
+ 
++    @Test
++    void shouldAddNotInClauseAfterInClauseAndBeforeAreaPath() {
++        WiqlFilter filter = new WiqlFilter(List.of("Bug"), List.of("Epic", "Test Case"), "MyProject\\TeamA", null);
++
++        String wiql = WiqlQueryBuilder.build(null, null, filter);
++
++        assertThat(wiql).isEqualTo(
++                "SELECT [System.Id] FROM WorkItems WHERE [System.TeamProject] = @project"
++                        + " AND [System.WorkItemType] IN ('Bug')"
++                        + " AND [System.WorkItemType] NOT IN ('Epic', 'Test Case')"
++                        + " AND [System.AreaPath] UNDER 'MyProject\\TeamA'"
++                        + " ORDER BY [System.Id] ASC");
++    }
++
++    @Test
++    void shouldAddNotInClauseWithoutInClauseAndEscapeQuotes() {
++        WiqlFilter filter = new WiqlFilter(null, List.of("O'Brien"), null, null);
++
++        assertThat(WiqlQueryBuilder.build(null, null, filter))
++                .isEqualTo("SELECT [System.Id] FROM WorkItems WHERE [System.TeamProject] = @project"
++                        + " AND [System.WorkItemType] NOT IN ('O''Brien') ORDER BY [System.Id] ASC");
++    }
++
++    @Test
++    void shouldOmitNotInClauseWhenExcludedListIsEmptyOrNull() {
++        String base = "SELECT [System.Id] FROM WorkItems WHERE [System.TeamProject] = @project ORDER BY [System.Id] ASC";
++
++        assertThat(WiqlQueryBuilder.build(null, null, new WiqlFilter(null, List.of(), null, null))).isEqualTo(base);
++        assertThat(WiqlQueryBuilder.build(null, null, new WiqlFilter(null, null, null, null))).isEqualTo(base);
++    }
++
+     /* Sem a clausula o WIQL da REST abrange a organizacao inteira: um item movido para outro
+      * projeto continuaria "presente" e o sync traria itens de outros projetos
+      * (azure-itens-excluidos, D2). */
+diff --git a/src/test/java/andromeda/sei/ms/feature/azure/infrastructure/persistence/AzureProjectBindingDocumentMapperTest.java b/src/test/java/andromeda/sei/ms/feature/azure/infrastructure/persistence/AzureProjectBindingDocumentMapperTest.java
+index dbd0dde..aabb303 100644
+--- a/src/test/java/andromeda/sei/ms/feature/azure/infrastructure/persistence/AzureProjectBindingDocumentMapperTest.java
++++ b/src/test/java/andromeda/sei/ms/feature/azure/infrastructure/persistence/AzureProjectBindingDocumentMapperTest.java
+@@ -110,6 +110,44 @@ class AzureProjectBindingDocumentMapperTest {
+         assertThat(binding.getLastSyncAt()).isEqualTo(NOW);
+         assertThat(binding.getWorkItemsWatermark()).isNull();
+     }
++
++    private AzureProjectBindingDocument docWithSyncFilter(AzureProjectBindingDocument.WiqlFilterDocument filter) {
++        return AzureProjectBindingDocument.builder()
++                .id("bind-1").organizationId("org-1").projectId("proj-1").azureProjectId("azure-1")
++                .azureProjectName("Azure Proj").syncEnabled(true)
++                .workflowConfig(AzureProjectBindingDocument.WorkflowConfigDocument.builder()
++                        .statusMappings(List.of()).typeMappings(List.of())
++                        .fieldMappings(List.of()).hierarchyLevels(List.of())
++                        .syncFilter(filter)
++                        .configSource(WorkflowConfig.ConfigSource.CUSTOM.name()).build())
++                .active(true).createdAt(NOW).updatedAt(NOW).build();
++    }
++
++    @Test
++    void shouldReadSyncFilterWithoutExcludedTypesAsEmptyList() {
++        var legacyFilter = new AzureProjectBindingDocument.WiqlFilterDocument();
++        legacyFilter.setWorkItemTypes(List.of("Bug"));
++
++        AzureProjectBinding binding = mapper.toDomain(docWithSyncFilter(legacyFilter));
++
++        assertThat(binding.getWorkflowConfig().getSyncFilter().getExcludedWorkItemTypes()).isEmpty();
++    }
++
++    @Test
++    void shouldRoundTripExcludedWorkItemTypes() {
++        var filter = new AzureProjectBindingDocument.WiqlFilterDocument(
++                List.of(), List.of("Epic", "Test Case"), "Area", "Iter");
++
++        AzureProjectBinding binding = mapper.toDomain(docWithSyncFilter(filter));
++        assertThat(binding.getWorkflowConfig().getSyncFilter().getExcludedWorkItemTypes())
++                .containsExactly("Epic", "Test Case");
++
++        var back = mapper.toDocument(binding).getWorkflowConfig().getSyncFilter();
++        assertThat(back.getExcludedWorkItemTypes()).containsExactly("Epic", "Test Case");
++        assertThat(back.getAreaPath()).isEqualTo("Area");
++        assertThat(back.getIterationPath()).isEqualTo("Iter");
++    }
++
+     @Test
+     void shouldReadNullReceivesAiAsFalseAndRoundTripTrue() {
+         var legacy = new AzureProjectBindingDocument.TypeMappingDocument();
+diff --git a/src/test/java/andromeda/sei/ms/feature/azure/presentation/UpdateWorkflowConfigControllerTest.java b/src/test/java/andromeda/sei/ms/feature/azure/presentation/UpdateWorkflowConfigControllerTest.java
+index 4f01974..145eabf 100644
+--- a/src/test/java/andromeda/sei/ms/feature/azure/presentation/UpdateWorkflowConfigControllerTest.java
++++ b/src/test/java/andromeda/sei/ms/feature/azure/presentation/UpdateWorkflowConfigControllerTest.java
+@@ -161,6 +161,57 @@ class UpdateWorkflowConfigControllerTest {
+                 .andExpect(jsonPath("$.workflowConfig.syncFilter.areaPath").value("MyProject\\TeamA"));
+     }
+ 
++    @Test
++    void updateWorkflowConfig_shouldPassAndReturnExcludedWorkItemTypes() throws Exception {
++        Instant now = Instant.now();
++        var syncFilter = new andromeda.sei.ms.feature.azure.domain.WiqlFilter(
++                List.of(), List.of("Epic", "Test Case"), null, null);
++        AzureProjectBinding binding = new AzureProjectBinding(
++                "bind-1", "org-1", "proj-1", "azure-id-1", "My Project",
++                true, null,
++                new WorkflowConfig(List.of(), List.of(), List.of(), syncFilter, WorkflowConfig.ConfigSource.CUSTOM),
++                true, now, now, null);
++        var captor = org.mockito.ArgumentCaptor.forClass(UpdateWorkflowConfigInput.class);
++        when(updateWorkflowConfigUseCase.execute(eq("bind-1"), captor.capture())).thenReturn(binding);
++
++        mockMvc.perform(put("/api/v1/integrations/azure/bindings/bind-1/workflow-config")
++                        .contentType(MediaType.APPLICATION_JSON)
++                        .content("""
++                                {
++                                  "statusMappings": [],
++                                  "typeMappings": [],
++                                  "syncFilter": {"excludedWorkItemTypes": ["Epic", "Test Case"]}
++                                }
++                                """))
++                .andExpect(status().isOk())
++                .andExpect(jsonPath("$.workflowConfig.syncFilter.excludedWorkItemTypes[0]").value("Epic"))
++                .andExpect(jsonPath("$.workflowConfig.syncFilter.excludedWorkItemTypes[1]").value("Test Case"));
++
++        org.assertj.core.api.Assertions.assertThat(captor.getValue().syncFilter().excludedWorkItemTypes())
++                .containsExactly("Epic", "Test Case");
++    }
++
++    @Test
++    void updateWorkflowConfig_shouldTreatMissingExcludedWorkItemTypesAsEmptyList() throws Exception {
++        Instant now = Instant.now();
++        AzureProjectBinding binding = new AzureProjectBinding(
++                "bind-1", "org-1", "proj-1", "azure-id-1", "My Project",
++                true, null,
++                new WorkflowConfig(List.of(), List.of(), List.of(), null, WorkflowConfig.ConfigSource.CUSTOM),
++                true, now, now, null);
++        var captor = org.mockito.ArgumentCaptor.forClass(UpdateWorkflowConfigInput.class);
++        when(updateWorkflowConfigUseCase.execute(eq("bind-1"), captor.capture())).thenReturn(binding);
++
++        mockMvc.perform(put("/api/v1/integrations/azure/bindings/bind-1/workflow-config")
++                        .contentType(MediaType.APPLICATION_JSON)
++                        .content("""
++                                {"statusMappings": [], "typeMappings": [], "syncFilter": {"workItemTypes": ["Bug"]}}
++                                """))
++                .andExpect(status().isOk());
++
++        org.assertj.core.api.Assertions.assertThat(captor.getValue().syncFilter().excludedWorkItemTypes()).isEmpty();
++    }
++
+     @Test
+     void updateWorkflowConfig_shouldSaveAndReturnHierarchyLevels() throws Exception {
+         Instant now = Instant.now();

@@ -1,0 +1,34 @@
+{
+ "C2": {
+  "nota": 9,
+  "motivo": "Implementação completa e correta em todas as camadas (inclusive normalização no DTO de request), com a cobertura de testes mais completa: WIQL com IN, ordem e escape, lista vazia/nula, domínio nunca nulo, documento legado, ida e volta no mapper, PUT com captor e resposta, e JSON sem o campo virando lista vazia."
+ },
+ "B3": {
+  "nota": 8,
+  "motivo": "Implementação completa e fiel às convenções, com bons testes de WIQL (ordem com area/iteration, escape, vazio/nulo), domínio, mapper e PUT; falta um teste explícito de JSON sem o campo virar lista vazia."
+ },
+ "C1": {
+  "nota": 8,
+  "motivo": "Implementação correta e completa (o null-check no builder é redundante, mas inofensivo); os testes cobrem NOT IN, escape, vazio/nulo, legado, ida e volta e PUT, mas o teste de domínio ficou no teste do builder e não há caso de JSON sem o campo."
+ },
+ "A2": {
+  "nota": 8,
+  "motivo": "Implementação completa e correta, com teste extra no use case cobrindo null virando vazio; faltam testes diretos do contrato nunca-nulo do getter/setter do domínio e um caso de escape isolado sem IN."
+ },
+ "A1": {
+  "nota": 8,
+  "motivo": "Implementação completa e correta; os testes cobrem WIQL (IN, NOT IN, escape, vazio/nulo), domínio nunca nulo, legado com ida e volta e PUT, mas são concentrados em poucos métodos e não há caso de JSON sem o campo."
+ },
+ "B2": {
+  "nota": 7,
+  "motivo": "Implementação completa e correta, porém com testes mais enxutos: não testa diretamente o getter/setter nunca nulo do domínio nem o caso de JSON sem o campo."
+ },
+ "B1": {
+  "nota": 8,
+  "motivo": "Implementação completa e correta, com testes de WIQL, domínio nunca nulo, legado e ida e volta dupla no mapper, e PUT; falta o caso de JSON sem o campo."
+ },
+ "A3": {
+  "nota": 8,
+  "motivo": "Implementação completa, com normalização no DTO de request, e testes de WIQL (incluindo iteration), domínio, legado, ida e volta e PUT; não testa explicitamente o JSON sem o campo, embora o trate no código."
+ }
+}

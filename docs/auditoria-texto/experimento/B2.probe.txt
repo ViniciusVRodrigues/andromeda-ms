@@ -1,0 +1,1 @@
+tests=34 failed=0 added_run=7 added_passed=7 score=10.0
