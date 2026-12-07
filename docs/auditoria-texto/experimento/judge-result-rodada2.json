@@ -1,0 +1,38 @@
+{
+ "B2": {
+  "nota": 8,
+  "motivo": "Implementação correta e completa em todas as camadas, com testes de NOT IN, escape, combinação com IN, lista vazia ou nula, documento legado, ida e volta no Mongo e PUT com resposta, mas sem teste de JSON sem o campo nem do contrato nunca-nulo isolado."
+ },
+ "A3": {
+  "nota": 8,
+  "motivo": "Correta e completa; o construtor compacto no request garante lista vazia para JSON sem o campo, e os testes cobrem WIQL, escape, nunca-nulo, legado e ida e volta, mas falta testar o PUT com o campo ausente."
+ },
+ "A2": {
+  "nota": 8,
+  "motivo": "Correta e completa, com testes de WIQL, legado, ida e volta, PUT e use case (nulo vira vazio), mas sem teste direto do contrato nunca-nulo do getter e do setter nem do JSON sem o campo no controller."
+ },
+ "C2": {
+  "nota": 9,
+  "motivo": "A mais completa: implementação correta, normalização no request e testes de domínio, de NOT IN com e sem IN, de escape, de vazio ou nulo, de legado, de ida e volta e de PUT, incluindo captor para o campo ausente virar lista vazia."
+ },
+ "B3": {
+  "nota": 8,
+  "motivo": "Implementação correta com testes de domínio e WIQL bem granulares (com e sem IN, ordem com área e iteração, escape) mais Mongo e PUT, faltando só o caso de JSON sem o campo."
+ },
+ "C1": {
+  "nota": 8,
+  "motivo": "Correta e completa, com bons testes de WIQL, escape, nunca-nulo, legado, ida e volta e PUT; o null-check no builder é redundante e falta o teste de JSON ausente."
+ },
+ "B1": {
+  "nota": 8,
+  "motivo": "Correta e completa, com testes de WIQL, nunca-nulo e ida e volta completa no Mongo; o teste de domínio fica no WiqlQueryBuilderTest e falta testar o JSON sem o campo."
+ },
+ "C3": {
+  "nota": 8,
+  "motivo": "Correta, com teste de use case para o campo ausente, mas adiciona um construtor extra em WiqlFilterInput fora do pedido, os testes novos foram inseridos sem linha em branco entre métodos e não há teste do contrato nunca-nulo."
+ },
+ "A1": {
+  "nota": 8,
+  "motivo": "Implementação correta e testes adequados de WIQL, nunca-nulo, legado e PUT; a ida e volta no Mongo só verifica o toDocument e falta o caso de JSON ausente."
+ }
+}

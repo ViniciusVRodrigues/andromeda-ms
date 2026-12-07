@@ -16,12 +16,14 @@ A tarefa foi o TIP2 real do ms (PR #69): `syncFilter.excludedWorkItemTypes` com 
 | B3 | 10 | 8 | 9 | US$ 0,32 | 2,4 min |
 | C1 | 10 | 8 | 9 | US$ 0,30 | 1,9 min |
 | C2 | 10 | 9 | 9,5 | US$ 0,33 | 2,4 min |
-| C3 | não rodou | | | | |
+| C3 | 10 | 8 (rodada 2) | 9 | US$ 0,36 | 2,1 min |
 
-**Medianas: A 9 · B 9 · C 9,25.**
+**Medianas (rodada 1, 8 diffs): A 9 · B 9 · C 9,25.**
+
+**Rodada 2 (2026-12-07 07:10, os 9 diffs, como o pré-registro previa):** juiz A1 8, A2 8, A3 8 · B1 8, B2 8, B3 8 · C1 8, C2 9, C3 8. Notas finais A 9/9/9 · B 9/9/9 · C 9/9,5/9. **Medianas: A 9 · B 9 · C 9.** O veredito não muda.
 - **A contra B:** diferença de 0, abaixo dos 2 pontos da regra. O que A tem a mais sai do texto de entrada.
 - **B contra C:** diferença de −0,25, abaixo dos 2 pontos. O `CLAUDE.md` longo e as `.claude/instructions/` saem.
-- **C3** começaria às 23:15, com menos dos 75 minutos que o pré-registro exige antes das 00:30, e fica para depois das 07:00. Não muda o veredito: com C1 e C2 em 9 e 9,5, a mediana de C fica entre 9 e 9,5 qualquer que seja a nota de C3.
+- **C3** rodou em 2026-12-07 às 07:01 (antes, faltavam os 75 minutos exigidos antes das 00:30). Sondagem 7/7; sem vazamento e sem texto de agente aberto.
 
 ## O que as transcrições mostram
 
@@ -75,13 +77,5 @@ Nas 8 réplicas, nenhum texto de agente foi aberto: instructions, skills, agente
 
 ## Pendências
 
-- **C3**, para depois das 07:00: `bash /c/audit-exp/andromeda/driver.sh C3`. Não muda o veredito.
-- **Decisão da pessoa:** os espelhos para outras ferramentas. São eles: `.github/instructions`, `.github/agents`, `.github/skills`, `.codex/agents`, `.agents`, `.agent`, `.qwen`, `.opencode`, `AGENTS.md` e `QWEN.md`, ~215 KB, parte com instrução errada. Opções:
-  - (a, recomendada) apagar e ficar só com `.claude`;
-  - (b) gerá-los do `.claude` por script, com checagem no CI;
-  - (c) manter como estão.
-- **Para a coordenadora:**
-  - `.claude/quadro.md` (51 KB, "atualizado em 2026-11-05");
-  - `.claude/agent-memory/` versionado;
-  - a change `alocacao-pendencias-qa`, com 9 de 9 tarefas feitas e ainda não arquivada;
-  - 11 specs desatualizados (lista no inventário).
+- **Espelhos (decidido: opção b, em 2026-12-07):** agora são gerados do `.claude` por `scripts/espelhos/gerar.mjs` no workspace, com `--check` no `.githooks/pre-commit`. Os espelhos são `.github/{agents,skills,prompts}`, `.github/copilot-instructions.md`, `.codex`, `.agents`, `.agent`, `.qwen`, `.opencode`, `AGENTS.md` e `QWEN.md`. O texto velho deles (~215 KB, parte com instrução errada) sumiu na regeneração, e `.github/instructions` saiu porque ficou sem fonte. O ms e o ui não têm espelhos.
+- **Feito em 2026-12-07:** `alocacao-pendencias-qa` arquivada; `.claude/agent-memory/` fora do git; os 11 specs desatualizados corrigidos (sobra a seção `DashboardPage` de `dashboard-home-ux`, que descreve o dashboard antigo); `.claude/quadro.md` enxugado de 51 KB para ~19 KB, com os fechados em `.claude/quadro-arquivo.md`.
